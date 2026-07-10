@@ -1,7 +1,19 @@
 const express = require('express');
 const mysql = require('mysql2');
+const multer = require('multer');
 const app = express(); 
- 
+
+// Set up multer for file uploads
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb (null, 'public/images'); // Directory to save uploaded files
+    },
+    filename: (req, file, cb) => {
+        cb(null, file.originalname)
+    }
+});
+const upload = multer({storage: storage});
+
 // Create MySQL connection
 const connection = mysql.createConnection({
     host: 'localhost',
@@ -62,12 +74,18 @@ app.get('/product/:id', (req, res) => {
 app.get('/addProduct', (req, res) => {
     res.render('addProduct'); 
 });
-app.post('/addProduct', (req, res) => {
+app.post('/addProduct', upload.single('image'), (req, res) => {
     // Extract product data from the request body
-    const { name, quantity, price, image } = req.body;
+    const { name, quantity, price } = req.body;
+    if (req.file) {
+        image = req.file.filename; // Save only filename
+    } else {
+        image = null;
+    }
     const sql = 'INSERT INTO products (productName, quantity, price, image) VALUES (?, ?, ?, ?)';
     // Insert the new product into the database
-    connection.query( sql , [name, quantity, price, image], (error, results) => {     if (error) {
+    connection.query( sql , [name, quantity, price, image], (error, results) => {
+        if (error) {
     // Handle any error that occurs during the database operation
     console.error("Error adding product:", error);
     res.send('Error adding product');
@@ -79,7 +97,7 @@ app.post('/addProduct', (req, res) => {
 
 // EDIT
 
-app.get('/editProduct/:id', (req,res) => {{
+app.get('/editProduct/:id', (req,res) => {
     const productId = req.params.id;
     const sql = 'SELECT * FROM products WHERE productId = ?';
     // Fetch data from MySQL based on the product ID
@@ -96,15 +114,20 @@ app.get('/editProduct/:id', (req,res) => {{
         // If no product with the given ID was found, render a 404 page or handle it accordingly
         res.send('Product not found');
     }
-}); }});
+}); });
 
-app.post('/editProduct/:id', (req, res) => {
+app.post('/editProduct/:id', upload.single('image'), (req, res) => {
     const productId = req.params.id;
     //Extract product data from the request body
     const { name, quantity, price } = req.body;
-    const sql = 'UPDATE products SET productName = ? , quantity = ? , price = ? WHERE productId = ?';
+
+    let image = req.body.currentImage; // retrive current image filename
+        if (req.file) { // set image to be new image filename
+            image = req.file.filename; // set image to be new image filename
+        }
+    const sql = 'UPDATE products SET productName = ? , quantity = ? , price = ?, image = ? WHERE productId = ?';
     // Insert the new product into the database
-    connection.query(sql, [name, quantity, price, productId], (error, results) => {
+    connection.query(sql, [name, quantity, price, image, productId], (error, results) => {
         if (error) {
         // Handle any error that occurs during the database operatoin
             console.error("Error updating product:", error);
